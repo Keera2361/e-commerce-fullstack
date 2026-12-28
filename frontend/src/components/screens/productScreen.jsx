@@ -1,6 +1,7 @@
 import React from 'react';
 import { Card , Button} from 'react-bootstrap';
 import {Link} from 'react-router-dom'; 
+import { getImageUrl } from '../../api';
  
 function productScreen({ product }) {
 
@@ -8,7 +9,7 @@ function productScreen({ product }) {
         <>
             <Card className="my-3 p-3 rounded">
                 <Link to={`/product/${product._id}`}>
-                    <Card.Img src={product.image} />
+                    <Card.Img src={getImageUrl(product.image)} />
                 </Link>
                 <Card.Body>
                     <Link to={`/product/${product._id}`}>
