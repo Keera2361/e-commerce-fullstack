@@ -6,7 +6,7 @@ import Loader from '../Loader.jsx';
 import Message from '../Message.jsx';
 import { listProductDetails, updateProduct } from '../../actions/productActions';
 import { PRODUCT_UPDATE_RESET } from '../../constants/productConstants';
-import axios from 'axios';
+import api from '../../api';
 
 function AdminProductEditScreen() {
     const { id } = useParams()
@@ -65,7 +65,8 @@ function AdminProductEditScreen() {
                 },
             }
 
-            const { data } = await axios.post(`/api/products/upload/${id}/`, formData, config)
+            const { data } = await api.post(`/api/products/upload/${id}/`, formData, config)
+
 
             setImage(data)
             setUploading(false)
