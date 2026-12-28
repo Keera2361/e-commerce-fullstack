@@ -6,6 +6,7 @@ import Message from '../Message.jsx';
 import Loader from '../Loader.jsx';
 import { createOrder } from '../../actions/orderActions';
 import { ORDER_CREATE_RESET } from '../../constants/orderConstants';
+import { getImageUrl } from '../../api';
 
 function PlaceOrderScreen() {
     const dispatch = useDispatch()
