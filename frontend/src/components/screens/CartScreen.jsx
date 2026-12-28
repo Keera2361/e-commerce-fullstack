@@ -4,6 +4,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Row, Col, ListGroup, Image, Form, Button, Card } from 'react-bootstrap';
 import Message from '../Message.jsx';
 import { addToCart, removeFromCart } from '../../actions/cartActions';
+import { getImageUrl } from '../../api';
+
 
 function CartScreen() {
     const dispatch = useDispatch()
@@ -41,7 +43,7 @@ function CartScreen() {
                             <ListGroup.Item key={item.product}>
                                 <Row className='align-items-center'>
                                     <Col md={2}>
-                                        <Image src={item.image} alt={item.name} fluid rounded />
+                                        <Image src={getImageUrl(item.image)} alt={item.name} fluid rounded />
                                     </Col>
                                     <Col md={3}>
                                         <Link to={`/product/${item.product}`}>{item.name}</Link>
