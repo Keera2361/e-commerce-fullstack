@@ -6,6 +6,7 @@ import Message from '../Message.jsx';
 import Loader from '../Loader.jsx';
 import { getOrderDetails, payOrder, deliverOrder } from '../../actions/orderActions';
 import { ORDER_PAY_RESET, ORDER_DELIVER_RESET } from '../../constants/orderConstants';
+import { getImageUrl } from '../../api';
 
 function OrderScreen() {
     const { id } = useParams()
@@ -89,7 +90,7 @@ function OrderScreen() {
                                         <ListGroup.Item key={index}>
                                             <Row className='align-items-center'>
                                                 <Col md={2}>
-                                                    <Image src={item.image} alt={item.name} fluid rounded />
+                                                    <Image src={getImageUrl(item.image)} alt={item.name} fluid rounded />
                                                 </Col>
                                                 <Col>
                                                     <Link to={`/product/${item.product}`}>{item.name}</Link>
