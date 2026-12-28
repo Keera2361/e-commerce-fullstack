@@ -6,6 +6,7 @@ import Loader from '../Loader.jsx';
 import Message from '../Message.jsx';
 import { listProductDetails } from '../../actions/productActions';
 import { addToCart } from '../../actions/cartActions';
+import { getImageUrl } from '../../api';
 
 function ProductDetails() {
     const [qty, setQty] = useState(1)
@@ -36,7 +37,7 @@ function ProductDetails() {
                 ) : (
                     <Row>
                         <Col md={6}>
-                            <Image src={product.image} alt={product.name} fluid />
+                            <Image src={getImageUrl(product.image)} alt={product.name} fluid />
                         </Col>
                         <Col md={3}>
                             <ListGroup variant="flush">
