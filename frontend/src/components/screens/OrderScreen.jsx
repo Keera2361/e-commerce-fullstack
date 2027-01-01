@@ -138,7 +138,7 @@ function OrderScreen() {
                                 </Row>
                             </ListGroup.Item>
 
-                            {!order.isPaid && (
+                            {userInfo && userInfo.isAdmin && !order.isPaid && (
                                 <ListGroup.Item>
                                     {loadingPay ? (
                                         <Loader />

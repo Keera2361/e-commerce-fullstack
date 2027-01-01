@@ -1,7 +1,10 @@
 from django.shortcuts import render
 from django.contrib.auth.models import User
 from django.contrib.auth.hashers import make_password
+from django.db import transaction
+from django.utils import timezone
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, IsAdminUser
@@ -265,44 +268,74 @@ def addOrderItems(request):
     if not orderItems or len(orderItems) == 0:
         return Response({'detail': 'No Order Items'}, status=status.HTTP_400_BAD_REQUEST)
 
-    # (1) Create order
-    order = Order.objects.create(
-        user=user,
-        paymentMethod=data.get('paymentMethod', ''),
-        taxPrice=data.get('taxPrice', 0),
-        shippingPrice=data.get('shippingPrice', 0),
-        totalPrice=data.get('totalPrice', 0),
-    )
+    try:
+        with transaction.atomic():
+            calculated_items_price = Decimal('0')
+            prepared_items = []
 
-    # (2) Create shipping address
-    shipping = data.get('shippingAddress', {})
-    ShippingAddress.objects.create(
-        order=order,
-        address=shipping.get('address', ''),
-        city=shipping.get('city', ''),
-        postalCode=shipping.get('postalCode', ''),
-        country=shipping.get('country', ''),
-    )
+            for i in orderItems:
+                product_id = i.get('product')
+                if product_id is None:
+                    return Response({'detail': 'Invalid order item'}, status=status.HTTP_400_BAD_REQUEST)
 
-    # (3) Create order items and set order to orderItem relationship
-    for i in orderItems:
-        try:
-            product = Product.objects.get(_id=i['product'])
-        except Product.DoesNotExist:
-            continue
+                try:
+                    qty = int(i.get('qty', 1))
+                except (TypeError, ValueError):
+                    return Response({'detail': 'Invalid item quantity'}, status=status.HTTP_400_BAD_REQUEST)
 
-        item = OrderItem.objects.create(
-            product=product,
-            order=order,
-            name=product.name,
-            qty=i.get('qty', 1),
-            price=i.get('price', product.price),
-            image=product.image.url if product.image else '',
-        )
+                if qty < 1:
+                    return Response({'detail': 'Invalid item quantity'}, status=status.HTTP_400_BAD_REQUEST)
 
-        # (4) Update stock
-        product.countInStock = max((product.countInStock or 0) - (item.qty or 0), 0)
-        product.save()
+                try:
+                    product = Product.objects.select_for_update().get(_id=product_id)
+                except Product.DoesNotExist:
+                    return Response({'detail': f'Product {product_id} does not exist'}, status=status.HTTP_400_BAD_REQUEST)
+
+                if product.price is None:
+                    return Response({'detail': f'Product {product_id} has no valid price'}, status=status.HTTP_400_BAD_REQUEST)
+
+                available_stock = product.countInStock or 0
+                if qty > available_stock:
+                    return Response({'detail': f'Not enough stock for product {product_id}'}, status=status.HTTP_400_BAD_REQUEST)
+
+                unit_price = Decimal(str(product.price))
+                calculated_items_price += unit_price * qty
+                prepared_items.append((product, qty, unit_price))
+
+            shipping_price = Decimal('0') if calculated_items_price > Decimal('500') else Decimal('50')
+            tax_price = (calculated_items_price * Decimal('0.18')).quantize(Decimal('0.01'))
+            total_price = (calculated_items_price + shipping_price + tax_price).quantize(Decimal('0.01'))
+
+            order = Order.objects.create(
+                user=user,
+                paymentMethod=data.get('paymentMethod', ''),
+                taxPrice=tax_price,
+                shippingPrice=shipping_price,
+                totalPrice=total_price,
+            )
+
+            shipping = data.get('shippingAddress', {})
+            ShippingAddress.objects.create(
+                order=order,
+                address=shipping.get('address', ''),
+                city=shipping.get('city', ''),
+                postalCode=shipping.get('postalCode', ''),
+                country=shipping.get('country', ''),
+            )
+
+            for product, qty, unit_price in prepared_items:
+                OrderItem.objects.create(
+                    product=product,
+                    order=order,
+                    name=product.name,
+                    qty=qty,
+                    price=unit_price,
+                    image=product.image.url if product.image else '',
+                )
+                product.countInStock = (product.countInStock or 0) - qty
+                product.save(update_fields=['countInStock'])
+    except InvalidOperation:
+        return Response({'detail': 'Invalid product price'}, status=status.HTTP_400_BAD_REQUEST)
 
     serializer = OrderSerializer(order, many=False)
     return Response(serializer.data)
@@ -343,16 +376,19 @@ def getOrderById(request, pk):
 
 
 @api_view(['PUT'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAdminUser])
 def updateOrderToPaid(request, pk):
     try:
         order = Order.objects.get(_id=pk)
     except Order.DoesNotExist:
         return Response({'detail': 'Order does not exist'}, status=status.HTTP_404_NOT_FOUND)
 
+    if order.isPaid:
+        return Response('Order is already paid')
+
     order.isPaid = True
-    order.paidAt = datetime.now()
-    order.save()
+    order.paidAt = timezone.now()
+    order.save(update_fields=['isPaid', 'paidAt'])
 
     return Response('Order was paid')
 

@@ -26,6 +26,7 @@ cd backend/ecommerce/project
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install Django djangorestframework djangorestframework-simplejwt django-cors-headers Pillow
+$env:DJANGO_SECRET_KEY = (python -c "import secrets; print(secrets.token_urlsafe(50))")
 python manage.py migrate
 python manage.py runserver 127.0.0.1:8000
 ```
